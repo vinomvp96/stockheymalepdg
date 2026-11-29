@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>HEYMALE Inventory</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    :root {
+      /* ═══ LIGHT MODE ═══ */
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --content: #f1f5f9;
+      --border: #cbd5e1;
+      --primary: #18181b;
+      --primary-foreground: #ffffff;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #fde047;
+      --error: #dc2626;
+      color-scheme: light;
+    }
+
+    /* ═══ DARK MODE ═══ */
+    html.dark {
+      --background: #09090b;
+      --foreground: #fafafa;
+      --card: #141417;
+      --card-border: #27272a;
+      --content: #1f1f23;
+      --border: #3f3f46;
+      --primary: #fafafa;
+      --primary-foreground: #09090b;
+      --muted-foreground: #a1a1aa;
+      --placeholder: #71717a;
+      --link: #60a5fa;
+      --success: #22c55e;
+      --warning: #eab308;
+      --error: #ef4444;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { overscroll-behavior: none; background-color: var(--background); color: var(--foreground); }
+
+    /* Kontras badge warna gelap di Dark Mode */
+    html.dark [style*="background:#1a1a1a18"] {
+      background: rgba(255, 255, 255, 0.1) !important;
+      color: #e4e4e7 !important;
+    }
+    html.dark [style*="background:#1a1a1a"] {
+      border: 1px solid #52525b;
+    }
+
+    .highlight { background: var(--warning); color: #000; border-radius: 2px; padding: 0 2px; font-weight: 600; }
+    input, select, textarea { color: var(--foreground); }
+    input:focus, select:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset: -1px; }
+    .stock-pill { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; border-radius: 6px; font-weight: 700; font-size: 12px; padding: 0 7px; }
+    .stock-in { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+    .stock-out { background: color-mix(in srgb, var(--muted-foreground) 12%, transparent); color: var(--muted-foreground); font-weight: 400; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .animate-spin-fast { animation: spin 0.7s linear infinite; }
+    .modal-slide { animation: slideUp 0.25s ease-out; }
+    .filter-chip { white-space: nowrap; }
+    .scrollbar-hide::-webkit-scrollbar { display: none; }
+    .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    .toast { animation: fadeIn 0.3s ease-out; }
+    .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px); }
+    .color-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
+
+    /* Styling area kamera scanner */
+    #qr-reader { border: none !important; border-radius: 16px; overflow: hidden; background: #000; }
+    #qr-reader video { object-fit: cover !important; border-radius: 16px; width: 100% !important; }
+    #qr-reader__scan_region { min-height: 240px; }
+    #qr-reader__dashboard { display: none !important; }
+  </style>
+  <script>
+    (function() {
+      const savedTheme = localStorage.getItem('heymale_theme');
+      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-0 m-0 flex flex-col h-screen overflow-hidden">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="sticky top-0 z-30 bg-[var(--background)] border-b border-[var(--border)] safe-top">
+    <!-- Top Bar -->
+    <div class="flex items-center justify-between px-4 py-3">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] flex items-center justify-center text-[var(--primary-foreground)] font-bold text-xs">HM</div>
+        <div>
+          <h1 class="text-sm font-bold leading-tight">HEYMALE Inventory</h1>
+          <p id="syncStatusText" class="text-[11px] text-[var(--muted-foreground)] leading-tight">Stock Management</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <!-- Quick Sync Google Sheets -->
+        <button onclick="quickSyncSheets()" id="quickSyncBtn" class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--card)] cursor-pointer text-[var(--muted-foreground)]" title="Sync Google Sheets">
+          <svg id="syncIcon" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+        </button>
+        <!-- Toggle Dark/Light Mode -->
+        <button onclick="toggleTheme()" id="themeToggle" class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--card)] cursor-pointer text-[var(--muted-foreground)]" title="Ganti Tema">
+          <svg id="iconSun" class="w-[18px] h-[18px] hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          <svg id="iconMoon" class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+        <button onclick="toggleSort()" class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--card)] cursor-pointer text-[var(--muted-foreground)]" title="Urutkan">
+          <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"/></svg>
+        </button>
+        <button onclick="toggleFilters()" id="filterToggle" class="w-9 h-9 rounded-lg flex items-center justify-center hover:bg-[var(--card)] cursor-pointer text-[var(--muted-foreground)] relative" title="Filter">
+          <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+          <span id="filterBadge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[9px] font-bold flex items-center justify-center">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Search + Barcode Scanner Button -->
+    <div class="px-4 pb-3">
+      <div class="relative flex items-center">
+        <svg class="absolute left-3 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Cari atau scan barcode SKU..."
+          class="w-full pl-9 pr-20 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
+          oninput="filterData()" />
+        <div class="absolute right-2 flex items-center gap-1">
+          <button id="clearBtn" onclick="clearSearch()" class="w-7 h-7 rounded-lg bg-[var(--border)] text-[var(--muted-foreground)] flex items-center justify-center text-sm hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] cursor-pointer hidden" title="Hapus pencarian">&times;</button>
+          <button id="scanBarcodeBtn" onclick="openScanner()" class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer" title="Scan Barcode">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Filters (collapsible) -->
+    <div id="filtersPanel" class="hidden border-t border-[var(--card-border)] px-4 py-3 space-y-2 bg-[var(--card)]">
+      <div class="flex gap-2 overflow-x-auto scrollbar-hide pb-1">
+        <select id="filterBrand" onchange="filterData()" class="filter-chip py-2 px-3 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          <option value="">Semua Brand</option>
+        </select>
+        <select id="filterWarna" onchange="filterData()" class="filter-chip py-2 px-3 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          <option value="">Semua Warna</option>
+        </select>
+        <select id="filterUkuran" onchange="filterData()" class="filter-chip py-2 px-3 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          <option value="">Semua Ukuran</option>
+        </select>
+        <select id="filterStok" onchange="filterData()" class="filter-chip py-2 px-3 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] cursor-pointer">
+          <option value="">Semua Stok</option>
+          <option value="ada">Ada Stok</option>
+          <option value="kosong">Stok Kosong</option>
+        </select>
+      </div>
+      <button onclick="resetFilters()" class="text-[11px] text-[var(--link)] cursor-pointer hover:underline">Reset semua filter</button>
+    </div>
+
+    <!-- Sort Panel (collapsible) -->
+    <div id="sortPanel" class="hidden border-t border-[var(--card-border)] px-4 py-3 bg-[var(--card)]">
+      <p class="text-[11px] text-[var(--muted-foreground)] mb-2 font-semibold uppercase tracking-wide">Urutkan berdasarkan</p>
+      <div class="flex flex-wrap gap-1.5">
+        <button onclick="sortBy('nama')" class="sort-btn px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]" data-key="nama">Nama</button>
+        <button onclick="sortBy('sku')" class="sort-btn px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]" data-key="sku">SKU</button>
+        <button onclick="sortBy('price')" class="sort-btn px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]" data-key="price">Harga</button>
+        <button onclick="sortBy('warna')" class="sort-btn px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]" data-key="warna">Warna</button>
+        <button onclick="sortBy('total')" class="sort-btn px-3 py-1.5 text-xs rounded-lg border border-[var(--border)] bg-[var(--content)] cursor-pointer hover:border-[var(--primary)]" data-key="total">Stok</button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="px-4 py-2 flex items-center gap-3 text-[11px] border-t border-[var(--card-border)] bg-[var(--card)] overflow-x-auto scrollbar-hide whitespace-nowrap">
+      <span class="text-[var(--muted-foreground)]"><strong id="resultCount" class="text-[var(--foreground)]">0</strong> produk</span>
+      <span class="text-[var(--card-border)]">•</span>
+      <span class="text-[var(--muted-foreground)]">Stok: <strong id="totalStock" class="text-[var(--foreground)]">0</strong></span>
+      <span class="text-[var(--card-border)]">•</span>
+      <span class="text-[var(--muted-foreground)]">Nilai: <strong id="totalValue" class="text-[var(--foreground)]">Rp0</strong></span>
+    </div>
+  </header>
+
+  <!-- ═══ PRODUCT LIST ═══ -->
+  <main id="productList" class="flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24"></main>
+
+  <!-- Empty State -->
+  <div id="emptyState" class="hidden flex-1 flex-col items-center justify-center px-6 pb-24">
+    <svg class="w-16 h-16 text-[var(--muted-foreground)] opacity-30 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+    </svg>
+    <p class="text-sm font-medium text-[var(--muted-foreground)]">Tidak ada produk ditemukan</p>
+    <p class="text-xs text-[var(--muted-foreground)] mt-1">Coba ubah kata kunci, scan ulang, atau reset filter</p>
+  </div>
+
+  <!-- ═══ BOTTOM ACTION BAR ═══ -->
+  <div class="fixed bottom-0 left-0 right-0 z-40 bg-[var(--background)] border-t border-[var(--border)] safe-bottom">
+    <div class="flex items-center justify-around px-2 py-2 max-w-md mx-auto">
+      <button onclick="openModal('import')" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Import</span>
+      </button>
+      <button onclick="openModal('export')" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Export</span>
+      </button>
+      <button onclick="openModal('add')" class="flex items-center justify-center w-14 h-14 -mt-6 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg cursor-pointer hover:opacity-90 transition-all active:scale-95">
+        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
+      </button>
+      <button onclick="selectMode()" id="selectModeBtn" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Pilih</span>
+      </button>
+      <button onclick="resetData()" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Reset</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ═══ SELECT MODE BAR ═══ -->
+  <div id="selectBar" class="fixed bottom-0 left-0 right-0 z-50 bg-[var(--card)] border-t border-[var(--border)] safe-bottom hidden">
+    <div class="flex items-center justify-between px-4 py-3">
+      <div class="flex items-center gap-3">
+        <button onclick="exitSelectMode()" class="w-8 h-8 rounded-lg flex items-center justify-center hover:bg-[var(--content)] cursor-pointer text-[var(--muted-foreground)]">&times;</button>
+        <span class="text-sm"><strong id="selectedCount">0</strong> dipilih</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="selectAllVisible()" class="px-3 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">Pilih Semua</button>
+        <button onclick="bulkDelete()" id="bulkDelBtn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-[var(--error)] text-white hover:opacity-90 cursor-pointer disabled:opacity-40" disabled>Hapus</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: BARCODE SCANNER ═══ -->
+  <div id="modal-scanner" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/75" onclick="closeScanner()"></div>
+    <div class="modal-slide absolute bottom-0 left-0 right-0 bg-[var(--background)] rounded-t-2xl flex flex-col overflow-hidden safe-bottom">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[var(--success)] animate-pulse"></span>
+          <h2 class="text-base font-bold">Scan Barcode SKU</h2>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="torchBtn" onclick="toggleTorch()" class="hidden px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer" title="Lampu Senter">🔦 Flash</button>
+          <button onclick="closeScanner()" class="w-8 h-8 rounded-lg hover:bg-[var(--card)] flex items-center justify-center cursor-pointer text-[var(--muted-foreground)] text-lg">&times;</button>
+        </div>
+      </div>
+      <div class="p-5 space-y-4">
+        <div class="relative rounded-2xl overflow-hidden bg-black border border-[var(--border)]">
+          <div id="qr-reader" class="w-full"></div>
+        </div>
+        <p id="scannerHint" class="text-xs text-center text-[var(--muted-foreground)]">Arahkan kamera ke barcode atau QR label produk</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: IMPORT ═══ -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/50" onclick="closeModal('import')"></div>
+    <div class="modal-slide absolute bottom-0 left-0 right-0 max-h-[90vh] bg-[var(--background)] rounded-t-2xl flex flex-col overflow-hidden safe-bottom">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+        <h2 class="text-base font-bold">Import Data</h2>
+        <button onclick="closeModal('import')" class="w-8 h-8 rounded-lg hover:bg-[var(--card)] flex items-center justify-center cursor-pointer text-[var(--muted-foreground)]">&times;</button>
+      </div>
+      <div class="flex-1 overflow-auto p-5 space-y-4">
+        <div class="flex gap-4 border-b border-[var(--card-border)]">
+          <button class="tab-btn active pb-2 text-sm cursor-pointer border-b-2 border-[var(--primary)] font-semibold" onclick="switchImportTab('sheets')" id="tab-sheets">🔗 Google Sheets</button>
+          <button class="tab-btn pb-2 text-sm cursor-pointer border-b-2 border-transparent text-[var(--muted-foreground)]" onclick="switchImportTab('file')" id="tab-file">📁 File</button>
+          <button class="tab-btn pb-2 text-sm cursor-pointer border-b-2 border-transparent text-[var(--muted-foreground)]" onclick="switchImportTab('paste')" id="tab-paste">📋 Paste</button>
+        </div>
+
+        <!-- TAB 1: GOOGLE SHEETS IMPORTRANGE -->
+        <div id="importTab-sheets" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">URL Google Spreadsheet</label>
+            <input id="sheetUrlInput" type="url" placeholder="https://docs.google.com/spreadsheets/d/..."
+              class="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Nama Sheet (Opsional)</label>
+              <input id="sheetNameInput" type="text" placeholder="Summary"
+                class="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Range (Opsional)</label>
+              <input id="sheetRangeInput" type="text" placeholder="A2:K4042"
+                class="w-full px-3.5 py-2.5 text-xs font-mono rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)]" />
+            </div>
+          </div>
+          <button onclick="fetchFromGoogleSheets(false)" id="fetchSheetBtn" class="w-full py-2.5 text-sm font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer flex items-center justify-center gap-2">
+            <span>Tarik Data dari Spreadsheet</span>
+          </button>
+          <div class="p-3 rounded-xl bg-[var(--card)] border border-[var(--card-border)] space-y-1">
+            <p class="text-[11px] text-[var(--muted-foreground)]">💡 <strong>Cara kerja IMPORTRANGE:</strong> Pastikan pengaturan <em>Share</em> spreadsheet diset ke <strong>"Anyone with the link can view"</strong>.</p>
+            <p class="text-[11px] text-[var(--muted-foreground)]">URL dan Range akan tersimpan otomatis untuk tombol <strong>Sync</strong> cepat di header.</p>
+          </div>
+        </div>
+
+        <!-- TAB 2: FILE -->
+        <div id="importTab-file" class="hidden">
+          <div id="dropZone" class="rounded-2xl p-8 text-center cursor-pointer border-2 border-dashed border-[var(--border)]" onclick="document.getElementById('fileInput').click()" ondragover="event.preventDefault();this.classList.add('border-[var(--primary)]')" ondragleave="this.classList.remove('border-[var(--primary)]')" ondrop="event.preventDefault();this.classList.remove('border-[var(--primary)]');processFile(event.dataTransfer.files[0])">
+            <svg class="mx-auto w-10 h-10 text-[var(--muted-foreground)] mb-3 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <p class="text-sm font-medium mb-1">Tap untuk pilih file</p>
+            <p class="text-xs text-[var(--muted-foreground)]">.csv atau .tsv</p>
+            <input id="fileInput" type="file" accept=".csv,.tsv,.txt" class="hidden" onchange="handleFileSelect(event)" />
+          </div>
+          <div class="mt-3 p-3 rounded-xl bg-[var(--card)] border border-[var(--card-border)]">
+            <p class="text-xs text-[var(--muted-foreground)]">💡 <strong>Google Sheets:</strong> File → Download → CSV (.csv)</p>
+          </div>
+        </div>
+
+        <!-- TAB 3: PASTE -->
+        <div id="importTab-paste" class="hidden">
+          <p class="text-xs text-[var(--muted-foreground)] mb-2">Paste data dari spreadsheet (tab-separated):</p>
+          <textarea id="pasteArea" rows="6" placeholder="Paste data di sini..."
+            class="w-full p-3 text-xs font-mono rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder:text-[var(--placeholder)] resize-none"></textarea>
+          <button onclick="parsePastedData()" class="mt-2 w-full py-2.5 text-sm font-medium rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Parse Data</button>
+        </div>
+
+        <!-- PREVIEW -->
+        <div id="importPreview" class="hidden">
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-semibold">Preview</h3>
+            <span id="previewCount" class="px-2 py-0.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold">0</span>
+          </div>
+          <div class="overflow-auto max-h-[150px] rounded-xl border border-[var(--border)]">
+            <table class="w-full text-[11px]">
+              <thead class="sticky top-0 bg-[var(--card)]"><tr id="previewHeader" class="border-b border-[var(--border)]"></tr></thead>
+              <tbody id="previewBody" class="divide-y divide-[var(--card-border)]"></tbody>
+            </table>
+          </div>
+          <div class="mt-3 space-y-2">
+            <label class="flex items-center gap-2 text-xs p-2.5 rounded-xl border border-[var(--border)] cursor-pointer has-[:checked]:border-[var(--primary)] has-[:checked]:bg-[color-mix(in_srgb,var(--primary)_5%,transparent)]">
+              <input type="radio" name="importMode" value="replace" checked class="accent-[var(--primary)]" /> Ganti semua data
+            </label>
+            <label class="flex items-center gap-2 text-xs p-2.5 rounded-xl border border-[var(--border)] cursor-pointer has-[:checked]:border-[var(--primary)] has-[:checked]:bg-[color-mix(in_srgb,var(--primary)_5%,transparent)]">
+              <input type="radio" name="importMode" value="append" class="accent-[var(--primary)]" /> Tambahkan ke data yang ada
+            </label>
+          </div>
+        </div>
+      </div>
+      <div id="importActions" class="hidden px-5 py-3 border-t border-[var(--border)]">
+        <button onclick="confirmImport()" class="w-full py-3 text-sm font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Simpan & Terapkan Data</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: EXPORT ═══ -->
+  <div id="modal-export" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/50" onclick="closeModal('export')"></div>
+    <div class="modal-slide absolute bottom-0 left-0 right-0 bg-[var(--background)] rounded-t-2xl flex flex-col overflow-hidden safe-bottom">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+        <h2 class="text-base font-bold">Export Data</h2>
+        <button onclick="closeModal('export')" class="w-8 h-8 rounded-lg hover:bg-[var(--card)] flex items-center justify-center cursor-pointer text-[var(--muted-foreground)]">&times;</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="space-y-2 mb-4">
+          <label class="flex items-center gap-2 text-xs p-2.5 rounded-xl border border-[var(--border)] cursor-pointer has-[:checked]:border-[var(--primary)]">
+            <input type="radio" name="exportScope" value="all" checked class="accent-[var(--primary)]" /> Semua data (<span id="exportAllCount">0</span>)
+          </label>
+          <label class="flex items-center gap-2 text-xs p-2.5 rounded-xl border border-[var(--border)] cursor-pointer has-[:checked]:border-[var(--primary)]">
+            <input type="radio" name="exportScope" value="filtered" class="accent-[var(--primary)]" /> Hasil filter (<span id="exportFilterCount">0</span>)
+          </label>
+        </div>
+        <button onclick="exportData('csv')" class="w-full flex items-center gap-3 p-3.5 rounded-xl border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer text-left active:scale-[0.98] transition-transform">
+          <span class="text-xl">📄</span>
+          <div><p class="text-sm font-semibold">Export CSV</p><p class="text-[11px] text-[var(--muted-foreground)]">Untuk Google Sheets</p></div>
+        </button>
+        <button onclick="exportData('tsv')" class="w-full flex items-center gap-3 p-3.5 rounded-xl border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer text-left active:scale-[0.98] transition-transform">
+          <span class="text-xl">📊</span>
+          <div><p class="text-sm font-semibold">Export TSV</p><p class="text-[11px] text-[var(--muted-foreground)]">Paste langsung ke Excel</p></div>
+        </button>
+        <button onclick="copyToClipboard()" class="w-full flex items-center gap-3 p-3.5 rounded-xl border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer text-left active:scale-[0.98] transition-transform">
+          <span class="text-xl">📋</span>
+          <div><p class="text-sm font-semibold">Copy to Clipboard</p><p class="text-[11px] text-[var(--muted-foreground)]">Salin lalu paste ke spreadsheet</p></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: ADD/EDIT ═══ -->
+  <div id="modal-add" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/50" onclick="closeModal('add')"></div>
+    <div class="modal-slide absolute bottom-0 left-0 right-0 max-h-[92vh] bg-[var(--background)] rounded-t-2xl flex flex-col overflow-hidden safe-bottom">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-[var(--border)]">
+        <h2 id="addModalTitle" class="text-base font-bold">Tambah Produk</h2>
+        <button onclick="closeModal('add')" class="w-8 h-8 rounded-lg hover:bg-[var(--card)] flex items-center justify-center cursor-pointer text-[var(--muted-foreground)]">&times;</button>
+      </div>
+      <div class="flex-1 overflow-auto p-5">
+        <form id="productForm" class="space-y-3">
+          <div>
+            <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Nama Produk *</label>
+            <input id="f-nama" type="text" placeholder="Absolute Slim Shirt..." class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Brand</label>
+              <input id="f-brand" type="text" value="HEYMALE" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">SKU *</label>
+              <input id="f-sku" type="text" placeholder="MSUY0201" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Warna</label>
+              <input id="f-warna" type="text" placeholder="Black" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Ukuran</label>
+              <select id="f-ukuran" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]">
+                <option>XS</option><option>S</option><option selected>M</option><option>L</option><option>XL</option><option>XXL</option><option>ALL SIZE</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Harga</label>
+              <input id="f-price" type="number" placeholder="279000" class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-medium mb-1.5 text-[var(--muted-foreground)]">Stok Lokasi</label>
+            <div class="grid grid-cols-4 gap-2">
+              <div class="text-center">
+                <p class="text-[10px] text-[var(--muted-foreground)] mb-1">Display</p>
+                <input id="f-display" type="number" value="0" min="0" class="w-full px-2 py-2.5 text-sm text-center rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+              </div>
+              <div class="text-center">
+                <p class="text-[10px] text-[var(--muted-foreground)] mb-1">Atas Luar</p>
+                <input id="f-atasLuar" type="number" value="0" min="0" class="w-full px-2 py-2.5 text-sm text-center rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+              </div>
+              <div class="text-center">
+                <p class="text-[10px] text-[var(--muted-foreground)] mb-1">Atas Dalam</p>
+                <input id="f-atasDalam" type="number" value="0" min="0" class="w-full px-2 py-2.5 text-sm text-center rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+              </div>
+              <div class="text-center">
+                <p class="text-[10px] text-[var(--muted-foreground)] mb-1">Belakang</p>
+                <input id="f-belakang" type="number" value="0" min="0" class="w-full px-2 py-2.5 text-sm text-center rounded-xl border border-[var(--border)] bg-[var(--content)]" />
+              </div>
+            </div>
+          </div>
+          <input id="f-editIndex" type="hidden" value="-1" />
+        </form>
+      </div>
+      <div class="px-5 py-3 border-t border-[var(--border)]">
+        <button onclick="saveProduct()" class="w-full py-3 text-sm font-semibold rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">Simpan Produk</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MODAL: DETAIL ═══ -->
+  <div id="modal-detail" class="fixed inset-0 z-50 hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/50" onclick="closeModal('detail')"></div>
+    <div class="modal-slide absolute bottom-0 left-0 right-0 bg-[var(--background)] rounded-t-2xl flex flex-col overflow-hidden safe-bottom">
+      <div class="w-10 h-1 rounded-full bg-[var(--border)] mx-auto mt-3"></div>
+      <div id="detailContent" class="p-5"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="fixed top-4 left-4 right-4 z-[60] space-y-2 flex flex-col items-center pointer-events-none"></div>
+
+<script>
+// ═══════════════════════════════════════
+// DATA & CONFIG
+// ═══════════════════════════════════════
+const DEFAULT_SHEET_CONFIG = {
+  url: "https://docs.google.com/spreadsheets/d/1SQDHWs-2JXzH2YVExA_5ukUwMLELrHGVRzYBLH67PiM/edit?gid=0#gid=0",
+  sheet: "Summary",
+  range: "A2:K4042"
+};
+
+const DEFAULT_DATA=[
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Long Sleeve Black",warna:"Black",ukuran:"S",sku:"MSUY0201",price:279000,display:0,atasLuar:0,atasDalam:0,belakang:0,total:0},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Long Sleeve Black",warna:"Black",ukuran:"M",sku:"MSUY0202",price:279000,display:0,atasLuar:0,atasDalam:0,belakang:1,total:1},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Long Sleeve Black",warna:"Black",ukuran:"L",sku:"MSUY0203",price:279000,display:1,atasLuar:0,atasDalam:0,belakang:1,total:2},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Long Sleeve Black",warna:"Black",ukuran:"XL",sku:"MSUY0204",price:279000,display:0,atasLuar:0,atasDalam:0,belakang:0,total:0},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Long Sleeve Black",warna:"Black",ukuran:"XXL",sku:"MSUY0205",price:279000,display:0,atasLuar:0,atasDalam:0,belakang:2,total:2},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Short Sleeve Black",warna:"Black",ukuran:"XS",sku:"MSUZ0247",price:259000,display:0,atasLuar:0,atasDalam:1,belakang:0,total:1},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Short Sleeve Black",warna:"Black",ukuran:"M",sku:"MSUZ0202",price:259000,display:1,atasLuar:0,atasDalam:4,belakang:1,total:6},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Short Sleeve Black",warna:"Black",ukuran:"L",sku:"MSUZ0203",price:259000,display:0,atasLuar:0,atasDalam:2,belakang:1,total:3},
+  {brand:"HEYMALE",nama:"Absolute Slim Shirt Short Sleeve Black",warna:"Black",ukuran:"XL",sku:"MSUZ0204",price:259000,display:0,atasLuar:0,atasDalam:8,belakang:2,total:10}
+];
+
+let products=[], filtered=[], selectedIds=new Set(), currentSort={key:null,asc:true}, pendingImport=[], inSelectMode=false;
+let renderLimit = 100;
+const STORAGE_KEY='heymale_inventory_v4';
+const SHEET_CFG_KEY='heymale_sheet_cfg_v2';
+
+const colorMap={
+  'Black':'#1a1a1a','BLACK':'#1a1a1a',
+  'White':'#e8e8e8','WHITE':'#e8e8e8',
+  'Cream':'#f5deb3','CREAM':'#f5deb3',
+  'Dark Brown':'#5c3317','BROWN':'#6b4423','Espresso':'#3c2415',
+  'Dark Grey':'#4b5563','Grey':'#9ca3af',
+  'Navy':'#1e3a8a','Ash Blue':'#64748b','Blue':'#2563eb'
+};
+const sizeColors={'XS':'#9333ea','S':'#2563eb','M':'#16a34a','L':'#ca8a04','XL':'#ea580c','XXL':'#dc2626','ALL SIZE':'#0d9488'};
+
+function saveToStorage(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(products))}catch(e){}}
+function loadFromStorage(){try{const d=localStorage.getItem(STORAGE_KEY);if(d){products=JSON.parse(d);return true}}catch(e){}return false}
+
+function getSheetConfig(){
+  try{
+    const c=localStorage.getItem(SHEET_CFG_KEY);
+    if(c) return {...DEFAULT_SHEET_CONFIG, ...JSON.parse(c)};
+  }catch(e){}
+  return {...DEFAULT_SHEET_CONFIG};
+}
+function saveSheetConfig(url, sheet, range){
+  try{localStorage.setItem(SHEET_CFG_KEY, JSON.stringify({url, sheet, range}))}catch(e){}
+}
+
+// ═══ BARCODE SCANNER (CAMERA + HARDWARE USB/BLUETOOTH) ═══
+let html5QrCode = null;
+let isScannerRunning = false;
+let torchOn = false;
+
+function playBeep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1050, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.12);
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(80);
+}
+
+async function openScanner() {
+  if (typeof Html5Qrcode === 'undefined') {
+    showToast('Library scanner gagal dimuat, cek koneksi internet', 'error');
+    return;
+  }
+  document.getElementById('modal-scanner').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  document.getElementById('scannerHint').textContent = 'Membuka kamera...';
+  torchOn = false;
+  document.getElementById('torchBtn').classList.add('hidden');
+
+  try {
+    html5QrCode = new Html5Qrcode("qr-reader");
+    const config = {
+      fps: 15,
+      qrbox: { width: 260, height: 140 },
+      aspectRatio: 1.333334
+    };
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      config,
+      onScanSuccess,
+      () => {}
+    );
+    isScannerRunning = true;
+    document.getElementById('scannerHint').textContent = 'Arahkan kamera ke barcode atau QR label produk';
+
+    // Cek dukungan lampu flash (torch)
+    try {
+      const caps = html5QrCode.getRunningTrackCapabilities();
+      if (caps && caps.torch) {
+        document.getElementById('torchBtn').classList.remove('hidden');
+      }
+    } catch (e) {}
+  } catch (err) {
+    document.getElementById('scannerHint').textContent = 'Kamera tidak dapat diakses. Pastikan izin kamera aktif & halaman dibuka lewat HTTPS.';
+    showToast('Gagal membuka kamera', 'error');
+  }
+}
+
+async function closeScanner() {
+  document.getElementById('modal-scanner').classList.add('hidden');
+  document.body.style.overflow = '';
+  if (html5QrCode && isScannerRunning) {
+    try {
+      await html5QrCode.stop();
+      html5QrCode.clear();
+    } catch (e) {}
+  }
+  isScannerRunning = false;
+  torchOn = false;
+}
+
+async function toggleTorch() {
+  if (!html5QrCode || !isScannerRunning) return;
+  try {
+    torchOn = !torchOn;
+    await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+    const btn = document.getElementById('torchBtn');
+    btn.classList.toggle('border-[var(--primary)]', torchOn);
+    btn.classList.toggle('bg-[var(--primary)]', torchOn);
+    btn.classList.toggle('text-[var(--primary-foreground)]', torchOn);
+  } catch (e) {
+    showToast('Flash tidak didukung perangkat ini', 'error');
+  }
+}
+
+function onScanSuccess(decodedText) {
+  const code = decodedText.trim();
+  if (!code) return;
+  playBeep();
+  closeScanner();
+
+  const searchInput = document.getElementById('searchInput');
+  searchInput.value = code;
+  filterData();
+  searchInput.focus();
+
+  showToast(`Barcode terdeteksi: ${code}`, 'success');
+}
+
+// ═══ THEME TOGGLE ═══
+function updateThemeIcons(){
+  const isDark=document.documentElement.classList.contains('dark');
+  document.getElementById('iconSun').classList.toggle('hidden',!isDark);
+  document.getElementById('iconMoon').classList.toggle('hidden',isDark);
+}
+function toggleTheme(){
+  const isDark=document.documentElement.classList.toggle('dark');
+  localStorage.setItem('heymale_theme',isDark?'dark':'light');
+  updateThemeIcons();
+}
+
+// ═══ INIT ═══
+function init(){
+  updateThemeIcons();
+  const cfg = getSheetConfig();
+  document.getElementById('sheetUrlInput').value = cfg.url;
+  document.getElementById('sheetNameInput').value = cfg.sheet;
+  document.getElementById('sheetRangeInput').value = cfg.range;
+
+  if(!loadFromStorage()){
+    products=JSON.parse(JSON.stringify(DEFAULT_DATA));
+    saveToStorage();
+  }
+  rebuildFilters();
+  filterData();
+  if(cfg.url) fetchFromGoogleSheets(true);
+}
+
+// ═══ GOOGLE SHEETS IMPORTRANGE ENGINE ═══
+function parseSheetUrl(url) {
+  const idMatch = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if (!idMatch) return null;
+  const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
+  return {
+    spreadsheetId: idMatch[1],
+    gid: gidMatch ? gidMatch[1] : null
+  };
+}
+
+async function fetchFromGoogleSheets(isAutoSync = false) {
+  const urlInput = document.getElementById('sheetUrlInput').value.trim();
+  const sheetName = document.getElementById('sheetNameInput').value.trim();
+  const rangeStr = document.getElementById('sheetRangeInput').value.trim();
+
+  const parsed = parseSheetUrl(urlInput);
+  if (!parsed) {
+    if (!isAutoSync) showToast('Link Google Spreadsheet tidak valid', 'error');
+    return;
+  }
+
+  saveSheetConfig(urlInput, sheetName, rangeStr);
+
+  let gvizUrl = `https://docs.google.com/spreadsheets/d/${parsed.spreadsheetId}/gviz/tq?tqx=out:csv`;
+  if (sheetName) {
+    gvizUrl += `&sheet=${encodeURIComponent(sheetName)}`;
+  } else if (parsed.gid) {
+    gvizUrl += `&gid=${parsed.gid}`;
+  }
+  if (rangeStr) {
+    gvizUrl += `&range=${encodeURIComponent(rangeStr)}`;
+  }
+
+  const syncIcon = document.getElementById('syncIcon');
+  const fetchBtn = document.getElementById('fetchSheetBtn');
+  const statusEl = document.getElementById('syncStatusText');
+
+  if (syncIcon) syncIcon.classList.add('animate-spin-fast');
+  if (fetchBtn) {
+    fetchBtn.disabled = true;
+    fetchBtn.innerHTML = '<span>Menarik data...</span>';
+  }
+  if (statusEl) statusEl.textContent = 'Menyinkronkan Google Sheets...';
+
+  try {
+    const res = await fetch(gvizUrl);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const csvText = await res.text();
+
+    if (csvText.trim().startsWith('<!DOCTYPE') || csvText.trim().startsWith('<html')) {
+      throw new Error('Spreadsheet masih Private. Ubah Share ke "Anyone with the link can view".');
+    }
+
+    const items = parseCSVToItems(csvText, ',');
+    if (!items.length) {
+      throw new Error('Data kosong atau header tidak cocok');
+    }
+
+    if (isAutoSync) {
+      products = items;
+      saveToStorage();
+      rebuildFilters();
+      filterData();
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      if (statusEl) statusEl.textContent = `Synced • ${now}`;
+      showToast(`${items.length} produk disinkronkan`, 'success');
+    } else {
+      pendingImport = items;
+      renderImportPreview(items);
+      const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+      if (statusEl) statusEl.textContent = `Ready • ${now}`;
+      showToast(`${items.length} baris ditemukan`, 'success');
+    }
+  } catch (err) {
+    if (statusEl) statusEl.textContent = 'Offline / Gagal Sync';
+    showToast(err.message || 'Gagal menarik data dari Sheets', 'error');
+  } finally {
+    if (syncIcon) syncIcon.classList.remove('animate-spin-fast');
+    if (fetchBtn) {
+      fetchBtn.disabled = false;
+      fetchBtn.innerHTML = '<span>Tarik Data dari Spreadsheet</span>';
+    }
+  }
+}
+
+function quickSyncSheets() {
+  const cfg = getSheetConfig();
+  if (!cfg.url) {
+    openModal('import');
+    return;
+  }
+  fetchFromGoogleSheets(true);
+}
+
+// ═══ CSV / TSV PARSER ═══
+function splitCSVLine(line, sep) {
+  if (sep === '\t') return line.split('\t').map(v => v.trim().replace(/^"|"$/g, ''));
+  const result = [];
+  let cur = '', inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') { cur += '"'; i++; }
+      else { inQuotes = !inQuotes; }
+    } else if (ch === sep && !inQuotes) {
+      result.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+function parseCSVToItems(text, sep) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim());
+  if (lines.length < 2) return [];
+  const fieldNames = {
+    'brand': 'brand',
+    'nama': 'nama', 'name': 'nama',
+    'warna': 'warna', 'color': 'warna',
+    'ukuran': 'ukuran', 'size': 'ukuran',
+    'kode produk': 'sku', 'sku': 'sku', 'kode': 'sku',
+    'price': 'price', 'harga': 'price',
+    'display': 'display',
+    'atas luar': 'atasLuar',
+    'atas dalam': 'atasDalam',
+    'belakang': 'belakang',
+    'total': 'total'
+  };
+
+  // Cari baris header otomatis (mengantisipasi baris GRAND TOTAL di baris 1)
+  let headerRowIndex = -1;
+  let headerMap = {};
+  const scanLimit = Math.min(lines.length, 6);
+  for (let r = 0; r < scanLimit; r++) {
+    const candidate = splitCSVLine(lines[r], sep);
+    const map = {};
+    candidate.forEach((h, i) => {
+      const k = h.toLowerCase().trim();
+      if (fieldNames[k]) map[i] = fieldNames[k];
+    });
+    if (Object.keys(map).length >= 3) {
+      headerRowIndex = r;
+      headerMap = map;
+      break;
+    }
+  }
+  if (headerRowIndex === -1) return [];
+
+  const result = [];
+  for (let i = headerRowIndex + 1; i < lines.length; i++) {
+    const vals = splitCSVLine(lines[i], sep);
+    const item = { brand: '', nama: '', warna: '', ukuran: '', sku: '', price: 0, display: 0, atasLuar: 0, atasDalam: 0, belakang: 0, total: 0 };
+    for (const [ci, f] of Object.entries(headerMap)) {
+      const v = (vals[ci] || '').trim();
+      if (['price', 'display', 'atasLuar', 'atasDalam', 'belakang', 'total'].includes(f)) {
+        item[f] = parseInt(v.replace(/[^\d]/g, '')) || 0;
+      } else {
+        item[f] = v;
+      }
+    }
+    const calcSum = item.display + item.atasLuar + item.atasDalam + item.belakang;
+    if (item.total === 0 && calcSum > 0) item.total = calcSum;
+    if (item.sku || item.nama) result.push(item);
+  }
+  return result;
+}
+
+function rebuildFilters(){
+  const bs=[...new Set(products.map(p=>p.brand).filter(Boolean))].sort();
+  const sB=document.getElementById('filterBrand'),cB=sB.value;
+  sB.innerHTML='<option value="">Semua Brand</option>';
+  bs.forEach(b=>{const o=document.createElement('option');o.value=b;o.textContent=b;if(b===cB)o.selected=true;sB.appendChild(o)});
+
+  const ws=[...new Set(products.map(p=>p.warna).filter(Boolean))].sort();
+  const sW=document.getElementById('filterWarna'),cW=sW.value;
+  sW.innerHTML='<option value="">Semua Warna</option>';
+  ws.forEach(w=>{const o=document.createElement('option');o.value=w;o.textContent=w;if(w===cW)o.selected=true;sW.appendChild(o)});
+
+  const order=["XS","S","M","L","XL","XXL","ALL SIZE"];
+  const allU=[...new Set(products.map(p=>p.ukuran).filter(Boolean))];
+  const us=allU.sort((a,b)=>{
+    const ia=order.indexOf(a.toUpperCase()), ib=order.indexOf(b.toUpperCase());
+    if(ia!==-1 && ib!==-1) return ia-ib;
+    if(ia!==-1) return -1;
+    if(ib!==-1) return 1;
+    return a.localeCompare(b);
+  });
+  const sU=document.getElementById('filterUkuran'),cU=sU.value;
+  sU.innerHTML='<option value="">Semua Ukuran</option>';
+  us.forEach(u=>{const o=document.createElement('option');o.value=u;o.textContent=u;if(u===cU)o.selected=true;sU.appendChild(o)});
+}
+
+// ═══ HELPERS ═══
+function formatRp(n){return'Rp'+n.toLocaleString('id-ID')}
+function escapeHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+function highlightText(t,q){if(!q)return escapeHtml(t);const e=escapeHtml(t),qe=escapeHtml(q);return e.replace(new RegExp(`(${qe.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`,'gi'),'<span class="highlight">$1</span>')}
+function getColorHex(w){
+  if(!w) return '#999';
+  if(colorMap[w]) return colorMap[w];
+  const low=w.toLowerCase();
+  if(low.includes('black')) return '#1a1a1a';
+  if(low.includes('white')) return '#e8e8e8';
+  if(low.includes('cream')) return '#f5deb3';
+  if(low.includes('brown')||low.includes('espresso')) return '#5c3317';
+  if(low.includes('grey')||low.includes('gray')) return '#6b7280';
+  if(low.includes('navy')||low.includes('blue')) return '#2563eb';
+  if(low.includes('green')||low.includes('olive')) return '#16a34a';
+  return '#8b5cf6';
+}
+
+// ═══ FILTER & SORT ═══
+function filterData(keepLimit = false){
+  if(!keepLimit) renderLimit = 100;
+  const q=document.getElementById('searchInput').value.trim().toLowerCase();
+  const b=document.getElementById('filterBrand').value;
+  const w=document.getElementById('filterWarna').value;
+  const u=document.getElementById('filterUkuran').value;
+  const s=document.getElementById('filterStok').value;
+  document.getElementById('clearBtn').classList.toggle('hidden',!q);
+
+  let fc=0;if(b)fc++;if(w)fc++;if(u)fc++;if(s)fc++;
+  const badge=document.getElementById('filterBadge');
+  if(fc>0){badge.classList.remove('hidden');badge.textContent=fc}else{badge.classList.add('hidden')}
+
+  filtered=products.filter(p=>{
+    const mS=!q||p.sku.toLowerCase().includes(q)||p.nama.toLowerCase().includes(q)||p.brand.toLowerCase().includes(q);
+    const mB=!b||p.brand===b;
+    const mW=!w||p.warna===w;
+    const mU=!u||p.ukuran===u;
+    const mK=!s||(s==='ada'?p.total>0:p.total===0);
+    return mS&&mB&&mW&&mU&&mK;
+  });
+  if(currentSort.key)applySort();
+  renderCards(q);updateStats();
+}
+
+function loadMoreCards(){
+  renderLimit += 100;
+  renderCards(document.getElementById('searchInput').value.trim().toLowerCase());
+}
+
+function sortBy(key){
+  if(currentSort.key===key)currentSort.asc=!currentSort.asc;
+  else{currentSort.key=key;currentSort.asc=true}
+  document.querySelectorAll('.sort-btn').forEach(b=>{
+    const k=b.dataset.key;
+    if(k===key){b.classList.add('border-[var(--primary)]','bg-[color-mix(in_srgb,var(--primary)_10%,transparent)]');b.textContent=b.textContent.replace(/ [▲▼]/,'')+' '+(currentSort.asc?'▲':'▼')}
+    else{b.classList.remove('border-[var(--primary)]','bg-[color-mix(in_srgb,var(--primary)_10%,transparent)]');b.textContent=b.textContent.replace(/ [▲▼]/,'')}
+  });
+  applySort();renderCards(document.getElementById('searchInput').value.trim().toLowerCase());
+}
+
+function applySort(){
+  const k=currentSort.key,d=currentSort.asc?1:-1;
+  filtered.sort((a,b)=>{let va=a[k],vb=b[k];if(typeof va==='string'){va=va.toLowerCase();vb=vb.toLowerCase()}return va<vb?-1*d:va>vb?1*d:0});
+}
+
+// ═══ RENDER CARDS ═══
+function renderCards(q){
+  const list=document.getElementById('productList');
+  const empty=document.getElementById('emptyState');
+  if(filtered.length===0){list.innerHTML='';list.classList.add('hidden');empty.classList.remove('hidden');empty.style.display='flex';return}
+  empty.classList.add('hidden');empty.style.display='none';list.classList.remove('hidden');
+
+  const visibleItems = filtered.slice(0, renderLimit);
+  let html = visibleItems.map((p)=>{
+    const idx=products.indexOf(p);
+    const col=getColorHex(p.warna);
+    const sc=sizeColors[p.ukuran.toUpperCase()]||'#6366f1';
+    const isWhite=p.warna.toLowerCase().includes('white') && !p.warna.includes('-');
+    const sel=selectedIds.has(idx);
+    const hasStock=p.total>0;
+
+    return `<div class="fade-in rounded-2xl border ${sel?'border-[var(--primary)] bg-[color-mix(in_srgb,var(--primary)_5%,transparent)]':'border-[var(--card-border)] bg-[var(--card)]'} overflow-hidden active:scale-[0.99] transition-transform" data-idx="${idx}">
+      <div class="p-3.5 cursor-pointer" onclick="${inSelectMode?`toggleSelect(${idx})`:`showDetail(${idx})`}">
+        <div class="flex items-start justify-between gap-2 mb-2">
+          <div class="flex-1 min-w-0">
+            <p class="text-[13px] font-semibold leading-snug truncate">${highlightText(p.nama,q)}</p>
+            <p class="text-[11px] text-[var(--muted-foreground)] mt-0.5">${escapeHtml(p.brand)}</p>
+          </div>
+          ${inSelectMode?`<div class="w-6 h-6 rounded-lg border-2 ${sel?'border-[var(--primary)] bg-[var(--primary)]':'border-[var(--border)]'} flex items-center justify-center flex-shrink-0 mt-0.5">${sel?'<svg class="w-3.5 h-3.5 text-[var(--primary-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"/></svg>':''}</div>`
+          :`<p class="text-sm font-bold whitespace-nowrap flex-shrink-0">${formatRp(p.price)}</p>`}
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono font-medium bg-[color-mix(in_srgb,var(--link)_12%,transparent)] text-[var(--link)]">${highlightText(p.sku,q)}</span>
+          ${p.warna?`<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium" style="background:${col}18;color:${isWhite?'var(--muted-foreground)':col}">
+            <span class="color-dot ${isWhite?'border border-[var(--border)]':''}" style="width:8px;height:8px;background:${col}"></span>
+            ${escapeHtml(p.warna)}
+          </span>`:''}
+          ${p.ukuran?`<span class="inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[11px] font-bold" style="background:${sc}18;color:${sc}">${escapeHtml(p.ukuran)}</span>`:''}
+          ${hasStock?`<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] font-bold stock-in">📦 ${p.total}</span>`
+          :`<span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md text-[11px] stock-out">Habis</span>`}
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  if (filtered.length > renderLimit) {
+    const rem = filtered.length - renderLimit;
+    html += `<button onclick="loadMoreCards()" class="w-full py-3 mt-2 text-xs font-semibold rounded-xl border border-[var(--border)] bg-[var(--card)] hover:border-[var(--primary)] cursor-pointer text-[var(--foreground)]">
+      Tampilkan 100 berikutnya (${rem} tersisa)
+    </button>`;
+  }
+
+  list.innerHTML = html;
+}
+
+// ═══ DETAIL VIEW ═══
+function showDetail(idx){
+  const p=products[idx];
+  const col=getColorHex(p.warna);
+  const isWhite=p.warna.toLowerCase().includes('white') && !p.warna.includes('-');
+  const sc=sizeColors[p.ukuran.toUpperCase()]||'#6366f1';
+  document.getElementById('detailContent').innerHTML=`
+    <div class="space-y-4">
+      <div>
+        <p class="text-lg font-bold leading-snug">${escapeHtml(p.nama)}</p>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">${escapeHtml(p.brand)}</p>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-mono font-medium bg-[color-mix(in_srgb,var(--link)_12%,transparent)] text-[var(--link)]">${escapeHtml(p.sku)}</span>
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium" style="background:${col}18;color:${isWhite?'var(--muted-foreground)':col}">
+          <span class="color-dot ${isWhite?'border border-[var(--border)]':''}" style="background:${col}"></span>${escapeHtml(p.warna)}
+        </span>
+        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold" style="background:${sc}18;color:${sc}">${escapeHtml(p.ukuran)}</span>
+      </div>
+      <div class="flex items-baseline gap-1">
+        <span class="text-2xl font-bold">${formatRp(p.price)}</span>
+      </div>
+      <div class="border-t border-[var(--card-border)] pt-4">
+        <p class="text-xs font-semibold text-[var(--muted-foreground)] uppercase tracking-wide mb-3">Stok per Lokasi</p>
+        <div class="grid grid-cols-5 gap-2">
+          ${[{l:'Display',v:p.display},{l:'Atas Luar',v:p.atasLuar},{l:'Atas Dalam',v:p.atasDalam},{l:'Belakang',v:p.belakang},{l:'Total',v:p.total}].map(s=>
+            `<div class="text-center p-2.5 rounded-xl ${s.l==='Total'?'bg-[color-mix(in_srgb,var(--primary)_10%,transparent)]':'bg-[var(--content)]'}">
+              <p class="text-[10px] text-[var(--muted-foreground)] mb-1">${s.l}</p>
+              <p class="text-lg font-bold ${s.v>0?'text-[var(--success)]':'text-[var(--muted-foreground)]'}">${s.v}</p>
+            </div>`
+          ).join('')}
+        </div>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button onclick="closeModal('detail');editProduct(${idx})" class="flex-1 py-3 text-sm font-medium rounded-xl border border-[var(--border)] hover:bg-[var(--card)] cursor-pointer active:scale-[0.98] transition-transform">✏️ Edit</button>
+        <button onclick="closeModal('detail');deleteProduct(${idx})" class="flex-1 py-3 text-sm font-medium rounded-xl border border-[var(--error)] text-[var(--error)] hover:bg-[var(--error)] hover:text-white cursor-pointer active:scale-[0.98] transition-transform">🗑 Hapus</button>
+      </div>
+    </div>`;
+  openModal('detail');
+}
+
+function updateStats(){
+  document.getElementById('resultCount').textContent=filtered.length.toLocaleString('id-ID');
+  document.getElementById('totalStock').textContent=filtered.reduce((s,p)=>s+p.total,0).toLocaleString('id-ID');
+  document.getElementById('totalValue').textContent=formatRp(filtered.reduce((s,p)=>s+(p.price*Math.max(p.total,0)),0));
+  const ac=document.getElementById('exportAllCount');if(ac)ac.textContent=products.length;
+  const fc=document.getElementById('exportFilterCount');if(fc)fc.textContent=filtered.length;
+}
+
+// ═══ TOGGLES ═══
+function toggleFilters(){
+  const fp=document.getElementById('filtersPanel');const sp=document.getElementById('sortPanel');
+  sp.classList.add('hidden');fp.classList.toggle('hidden');
+}
+function toggleSort(){
+  const sp=document.getElementById('sortPanel');const fp=document.getElementById('filtersPanel');
+  fp.classList.add('hidden');sp.classList.toggle('hidden');
+}
+function resetFilters(){
+  document.getElementById('filterBrand').value='';
+  document.getElementById('filterWarna').value='';
+  document.getElementById('filterUkuran').value='';
+  document.getElementById('filterStok').value='';
+  filterData();
+}
+
+// ═══ SELECT MODE ═══
+function selectMode(){
+  inSelectMode=true;selectedIds.clear();
+  document.getElementById('selectBar').classList.remove('hidden');
+  document.querySelector('.fixed.bottom-0.z-40').classList.add('hidden');
+  filterData(true);
+}
+function exitSelectMode(){
+  inSelectMode=false;selectedIds.clear();
+  document.getElementById('selectBar').classList.add('hidden');
+  document.querySelector('.fixed.bottom-0.z-40').classList.remove('hidden');
+  filterData(true);
+}
+function toggleSelect(idx){
+  if(selectedIds.has(idx))selectedIds.delete(idx);else selectedIds.add(idx);
+  document.getElementById('selectedCount').textContent=selectedIds.size;
+  document.getElementById('bulkDelBtn').disabled=selectedIds.size===0;
+  renderCards(document.getElementById('searchInput').value.trim().toLowerCase());
+}
+function selectAllVisible(){
+  filtered.forEach(p=>selectedIds.add(products.indexOf(p)));
+  document.getElementById('selectedCount').textContent=selectedIds.size;
+  document.getElementById('bulkDelBtn').disabled=false;
+  renderCards(document.getElementById('searchInput').value.trim().toLowerCase());
+}
+function bulkDelete(){
+  if(!confirm(`Hapus ${selectedIds.size} produk?`))return;
+  [...selectedIds].sort((a,b)=>b-a).forEach(i=>products.splice(i,1));
+  const c=selectedIds.size;selectedIds.clear();exitSelectMode();
+  saveToStorage();rebuildFilters();filterData();showToast(`${c} produk dihapus`,'success');
+}
+
+// ═══ ADD/EDIT/DELETE ═══
+function editProduct(idx){
+  const p=products[idx];
+  document.getElementById('addModalTitle').textContent='Edit Produk';
+  document.getElementById('f-brand').value=p.brand;
+  document.getElementById('f-sku').value=p.sku;
+  document.getElementById('f-nama').value=p.nama;
+  document.getElementById('f-warna').value=p.warna;
+  document.getElementById('f-ukuran').value=p.ukuran;
+  document.getElementById('f-price').value=p.price;
+  document.getElementById('f-display').value=p.display;
+  document.getElementById('f-atasLuar').value=p.atasLuar;
+  document.getElementById('f-atasDalam').value=p.atasDalam;
+  document.getElementById('f-belakang').value=p.belakang;
+  document.getElementById('f-editIndex').value=idx;
+  openModal('add');
+}
+function saveProduct(){
+  const brand=document.getElementById('f-brand').value.trim();
+  const sku=document.getElementById('f-sku').value.trim();
+  const nama=document.getElementById('f-nama').value.trim();
+  const warna=document.getElementById('f-warna').value.trim();
+  const ukuran=document.getElementById('f-ukuran').value;
+  const price=parseInt(document.getElementById('f-price').value)||0;
+  const display=parseInt(document.getElementById('f-display').value)||0;
+  const atasLuar=parseInt(document.getElementById('f-atasLuar').value)||0;
+  const atasDalam=parseInt(document.getElementById('f-atasDalam').value)||0;
+  const belakang=parseInt(document.getElementById('f-belakang').value)||0;
+  const total=display+atasLuar+atasDalam+belakang;
+  if(!sku||!nama){showToast('SKU dan Nama wajib diisi','error');return}
+  const product={brand,nama,warna,ukuran,sku,price,display,atasLuar,atasDalam,belakang,total};
+  const ei=parseInt(document.getElementById('f-editIndex').value);
+  if(ei>=0){products[ei]=product;showToast('Produk diupdate','success')}
+  else{products.push(product);showToast('Produk ditambahkan','success')}
+  saveToStorage();rebuildFilters();filterData(true);closeModal('add');
+}
+function deleteProduct(idx){
+  if(!confirm(`Hapus ${products[idx].sku}?`))return;
+  products.splice(idx,1);saveToStorage();rebuildFilters();filterData(true);showToast('Produk dihapus','success');
+}
+function resetData(){
+  if(!confirm('Reset ke data awal? Semua perubahan lokal akan hilang.'))return;
+  localStorage.removeItem(STORAGE_KEY);products=JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveToStorage();rebuildFilters();filterData();showToast('Data direset','success');
+}
+
+// ═══ IMPORT UI & PREVIEW ═══
+function switchImportTab(tab){
+  ['sheets','file','paste'].forEach(t=>{
+    document.getElementById('tab-'+t).className=`tab-btn ${tab===t?'active pb-2 text-sm cursor-pointer border-b-2 border-[var(--primary)] font-semibold':'pb-2 text-sm cursor-pointer border-b-2 border-transparent text-[var(--muted-foreground)]'}`;
+    document.getElementById('importTab-'+t).classList.toggle('hidden',tab!==t);
+  });
+}
+function handleFileSelect(e){const f=e.target.files[0];if(f)processFile(f)}
+function processFile(file){const r=new FileReader();r.onload=e=>{const t=e.target.result;parseCSV(t,t.includes('\t')?'\t':',')};r.readAsText(file)}
+function parsePastedData(){const t=document.getElementById('pasteArea').value.trim();if(!t){showToast('Tidak ada data','error');return}parseCSV(t,t.includes('\t')?'\t':',')}
+
+function parseCSV(text,sep){
+  const items = parseCSVToItems(text, sep);
+  if(!items.length){showToast('Header tidak dikenali atau data kosong','error');return}
+  pendingImport = items;
+  renderImportPreview(items);
+}
+
+function renderImportPreview(items){
+  document.getElementById('importPreview').classList.remove('hidden');
+  document.getElementById('importActions').classList.remove('hidden');
+  document.getElementById('previewCount').textContent=items.length;
+  const cols=['brand','nama','warna','ukuran','sku','price','total'];
+  const thRow=document.getElementById('previewHeader');
+  thRow.innerHTML=cols.map(f=>`<th class="px-2 py-1.5 text-left text-[10px] font-semibold text-[var(--muted-foreground)] uppercase whitespace-nowrap">${f}</th>`).join('');
+  const tbody=document.getElementById('previewBody');
+  const show=items.slice(0,5);
+  tbody.innerHTML=show.map(item=>`<tr>${cols.map(f=>`<td class="px-2 py-1 text-[11px] whitespace-nowrap">${escapeHtml(String(item[f]))}</td>`).join('')}</tr>`).join('');
+  if(items.length>5)tbody.innerHTML+=`<tr><td colspan="${cols.length}" class="px-2 py-1 text-[11px] text-[var(--muted-foreground)] italic">... +${items.length-5} baris lagi</td></tr>`;
+}
+
+function confirmImport(){
+  const mode=document.querySelector('input[name="importMode"]:checked').value;
+  if(mode==='replace'){products=[...pendingImport];showToast(`${pendingImport.length} produk diimport`,'success')}
+  else{products.push(...pendingImport);showToast(`${pendingImport.length} produk ditambahkan`,'success')}
+  pendingImport=[];saveToStorage();rebuildFilters();filterData();closeModal('import');
+}
+
+// ═══ EXPORT ═══
+function getExportData(){return document.querySelector('input[name="exportScope"]:checked').value==='all'?products:filtered}
+function buildExportString(sep){
+  const data=getExportData();
+  const h=['Brand','Nama','Warna','Ukuran','Kode Produk','Price','ATAS LUAR','ATAS DALAM','BELAKANG','DISPLAY','TOTAL'];
+  const q=v=>{const s=String(v);if(sep===','&&(s.includes(',')||s.includes('"')))return'"'+s.replace(/"/g,'""')+'"';return s};
+  return[h.map(q).join(sep),...data.map(p=>[p.brand,p.nama,p.warna,p.ukuran,p.sku,p.price,p.atasLuar,p.atasDalam,p.belakang,p.display,p.total].map(q).join(sep))].join('\n');
+}
+function exportData(fmt){
+  const sep=fmt==='tsv'?'\t':',';const c=buildExportString(sep);
+  const blob=new Blob(['\ufeff'+c],{type:(fmt==='tsv'?'text/tab-separated-values':'text/csv')+';charset=utf-8'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download=`heymale_inventory_${new Date().toISOString().slice(0,10)}.${fmt==='tsv'?'tsv':'csv'}`;a.click();
+  showToast(`${getExportData().length} produk di-export`,'success');closeModal('export');
+}
+function copyToClipboard(){
+  navigator.clipboard.writeText(buildExportString('\t')).then(()=>{showToast(`${getExportData().length} produk disalin`,'success');closeModal('export')}).catch(()=>showToast('Gagal menyalin','error'));
+}
+
+// ═══ MODAL ═══
+function openModal(id){
+  if(id==='import'){
+    document.getElementById('importPreview').classList.add('hidden');
+    document.getElementById('importActions').classList.add('hidden');
+    document.getElementById('fileInput').value='';
+    document.getElementById('pasteArea').value='';
+    pendingImport=[];
+    switchImportTab('sheets');
+  }
+  if(id==='add'&&document.getElementById('f-editIndex').value==='-1'){
+    document.getElementById('addModalTitle').textContent='Tambah Produk';
+    document.getElementById('f-brand').value='HEYMALE';
+    ['sku','nama','warna','price'].forEach(f=>document.getElementById('f-'+f).value='');
+    document.getElementById('f-ukuran').value='M';
+    ['display','atasLuar','atasDalam','belakang'].forEach(f=>document.getElementById('f-'+f).value='0');
+  }
+  document.getElementById('modal-'+id).classList.remove('hidden');document.body.style.overflow='hidden';
+}
+function closeModal(id){document.getElementById('modal-'+id).classList.add('hidden');document.body.style.overflow='';if(id==='add')document.getElementById('f-editIndex').value='-1'}
+
+// ═══ TOAST ═══
+function showToast(msg,type){
+  const c=document.getElementById('toastContainer');
+  const colors={success:'bg-[var(--success)]',error:'bg-[var(--error)]',info:'bg-[var(--primary)]'};
+  const icons={success:'✓',error:'✕',info:'ℹ'};
+  const t=document.createElement('div');
+  t.className=`toast flex items-center gap-2 px-4 py-2.5 rounded-xl shadow-lg text-sm text-white ${colors[type]||colors.info}`;
+  t.innerHTML=`<span class="font-bold">${icons[type]||'ℹ'}</span> ${escapeHtml(msg)}`;
+  c.appendChild(t);setTimeout(()=>{t.style.opacity='0';t.style.transition='opacity .3s';setTimeout(()=>t.remove(),300)},3000);
+}
+
+// ═══ SEARCH ═══
+function clearSearch(){document.getElementById('searchInput').value='';filterData();document.getElementById('searchInput').focus()}
+
+// ═══ KEYBOARD ═══
+document.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();document.getElementById('searchInput').focus();document.getElementById('searchInput').select()}
+  if(e.key==='Escape'){
+    if(!document.getElementById('modal-scanner').classList.contains('hidden')) closeScanner();
+    ['import','export','add','detail'].forEach(id=>{if(!document.getElementById('modal-'+id).classList.contains('hidden'))closeModal(id)});
+    if(inSelectMode)exitSelectMode();else clearSearch();
+  }
+});
+
+init();
+</script>
+</body>
+</html>
