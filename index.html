@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>HEYMALE Inventory</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
@@ -73,7 +73,7 @@
     .scrollbar-hide::-webkit-scrollbar { display: none; }
     .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
     .toast { animation: fadeIn 0.3s ease-out; }
-    .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom, 0px), 12px); }
+    .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom, 0px), 10px); }
     .color-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; display: inline-block; }
 
     /* Styling area kamera scanner */
@@ -84,11 +84,13 @@
   </style>
   <script>
     (function() {
-      const savedTheme = localStorage.getItem('heymale_theme');
-      const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
-        document.documentElement.classList.add('dark');
-      }
+      try {
+        const savedTheme = localStorage.getItem('heymale_theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        }
+      } catch (e) {}
     })();
   </script>
 </head>
@@ -122,26 +124,6 @@
           <svg class="w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
           <span id="filterBadge" class="hidden absolute -top-0.5 -right-0.5 w-4 h-4 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[9px] font-bold flex items-center justify-center">0</span>
         </button>
-      </div>
-    </div>
-
-    <!-- Search + Barcode Scanner Button -->
-    <div class="px-4 pb-3">
-      <div class="relative flex items-center">
-        <svg class="absolute left-3 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-        </svg>
-        <input id="searchInput" type="text" placeholder="Cari atau scan barcode SKU..."
-          class="w-full pl-9 pr-20 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
-          oninput="filterData()" />
-        <div class="absolute right-2 flex items-center gap-1">
-          <button id="clearBtn" onclick="clearSearch()" class="w-7 h-7 rounded-lg bg-[var(--border)] text-[var(--muted-foreground)] flex items-center justify-center text-sm hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] cursor-pointer hidden" title="Hapus pencarian">&times;</button>
-          <button id="scanBarcodeBtn" onclick="openScanner()" class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center hover:opacity-90 active:scale-95 transition-all cursor-pointer" title="Scan Barcode">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8"/>
-            </svg>
-          </button>
-        </div>
       </div>
     </div>
 
@@ -188,8 +170,44 @@
     </div>
   </header>
 
+  <!-- ═══ SIDE TOOLBAR (COLLAPSIBLE / MINIMIZABLE) ═══ -->
+  <aside id="sideToolbar" class="fixed right-2.5 top-1/2 -translate-y-1/2 z-30 flex flex-col items-end gap-2">
+    <!-- Expanded Toolbar -->
+    <div id="sideToolbarExpanded" class="flex flex-col items-center gap-1 p-1.5 rounded-2xl bg-[var(--card)]/95 backdrop-blur border border-[var(--border)] shadow-lg transition-all">
+      <button onclick="toggleSideToolbar()" class="w-11 h-7 rounded-xl flex items-center justify-center hover:bg-[var(--content)] cursor-pointer text-[var(--muted-foreground)] transition-colors" title="Minimize Toolbar">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+      </button>
+      <div class="w-8 h-px bg-[var(--card-border)]"></div>
+      <button onclick="openModal('add')" class="w-12 py-2 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer hover:bg-[var(--content)] transition-colors active:scale-95" title="Tambah Produk">
+        <svg class="w-5 h-5 text-[var(--foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+        <span class="text-[9px] text-[var(--muted-foreground)] font-medium">Tambah</span>
+      </button>
+      <button onclick="openModal('import')" class="w-12 py-2 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer hover:bg-[var(--content)] transition-colors active:scale-95" title="Import Data">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+        <span class="text-[9px] text-[var(--muted-foreground)] font-medium">Import</span>
+      </button>
+      <button onclick="openModal('export')" class="w-12 py-2 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer hover:bg-[var(--content)] transition-colors active:scale-95" title="Export Data">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span class="text-[9px] text-[var(--muted-foreground)] font-medium">Export</span>
+      </button>
+      <button onclick="selectMode()" id="selectModeBtn" class="w-12 py-2 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer hover:bg-[var(--content)] transition-colors active:scale-95" title="Pilih Produk">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+        <span class="text-[9px] text-[var(--muted-foreground)] font-medium">Pilih</span>
+      </button>
+      <button onclick="resetData()" class="w-12 py-2 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer hover:bg-[var(--content)] transition-colors active:scale-95" title="Reset Data">
+        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        <span class="text-[9px] text-[var(--muted-foreground)] font-medium">Reset</span>
+      </button>
+    </div>
+
+    <!-- Minimized Tab -->
+    <button id="sideToolbarMinimized" onclick="toggleSideToolbar()" class="hidden w-10 h-12 rounded-2xl bg-[var(--card)]/95 backdrop-blur border border-[var(--border)] shadow-lg flex items-center justify-center cursor-pointer hover:border-[var(--primary)] active:scale-95 transition-all text-[var(--foreground)]" title="Buka Toolbar">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    </button>
+  </aside>
+
   <!-- ═══ PRODUCT LIST ═══ -->
-  <main id="productList" class="flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24"></main>
+  <main id="productList" class="flex-1 overflow-y-auto px-3 py-3 space-y-2 pb-24 transition-all"></main>
 
   <!-- Empty State -->
   <div id="emptyState" class="hidden flex-1 flex-col items-center justify-center px-6 pb-24">
@@ -200,27 +218,23 @@
     <p class="text-xs text-[var(--muted-foreground)] mt-1">Coba ubah kata kunci, scan ulang, atau reset filter</p>
   </div>
 
-  <!-- ═══ BOTTOM ACTION BAR ═══ -->
-  <div class="fixed bottom-0 left-0 right-0 z-40 bg-[var(--background)] border-t border-[var(--border)] safe-bottom">
-    <div class="flex items-center justify-around px-2 py-2 max-w-md mx-auto">
-      <button onclick="openModal('import')" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
-        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
-        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Import</span>
-      </button>
-      <button onclick="openModal('export')" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
-        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Export</span>
-      </button>
-      <button onclick="openModal('add')" class="flex items-center justify-center w-14 h-14 -mt-6 rounded-2xl bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg cursor-pointer hover:opacity-90 transition-all active:scale-95">
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
-      </button>
-      <button onclick="selectMode()" id="selectModeBtn" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
-        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
-        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Pilih</span>
-      </button>
-      <button onclick="resetData()" class="flex flex-col items-center gap-0.5 px-4 py-1.5 rounded-xl cursor-pointer hover:bg-[var(--card)] transition-colors active:scale-95">
-        <svg class="w-5 h-5 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        <span class="text-[10px] text-[var(--muted-foreground)] font-medium">Reset</span>
+  <!-- ═══ BOTTOM SEARCH & SCAN QR BAR ═══ -->
+  <div id="bottomActionBar" class="fixed bottom-0 left-0 right-0 z-40 bg-[var(--background)]/95 backdrop-blur border-t border-[var(--border)] safe-bottom">
+    <div class="flex items-center gap-2 px-3 pt-2.5 max-w-xl mx-auto">
+      <div class="relative flex-1 flex items-center">
+        <svg class="absolute left-3 w-4 h-4 text-[var(--muted-foreground)] pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input id="searchInput" type="text" placeholder="Cari SKU atau nama produk..."
+          class="w-full pl-9 pr-9 py-2.5 text-sm rounded-xl border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] placeholder:text-[var(--placeholder)]"
+          oninput="filterData()" />
+        <button id="clearBtn" onclick="clearSearch()" class="absolute right-2 w-7 h-7 rounded-lg bg-[var(--border)] text-[var(--muted-foreground)] flex items-center justify-center text-sm hover:bg-[var(--primary)] hover:text-[var(--primary-foreground)] cursor-pointer hidden" title="Hapus pencarian">&times;</button>
+      </div>
+      <button id="scanBarcodeBtn" onclick="openScanner()" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold text-xs shadow-md hover:opacity-90 active:scale-95 transition-all cursor-pointer shrink-0" title="Scan QR / Barcode">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 8v8m3-8v8m4-8v8m3-8v8"/>
+        </svg>
+        <span>Scan QR</span>
       </button>
     </div>
   </div>
@@ -466,6 +480,20 @@
     </div>
   </div>
 
+  <!-- ═══ MODAL: CONFIRMATION ═══ -->
+  <div id="modal-confirm" class="fixed inset-0 z-[55] hidden">
+    <div class="modal-backdrop absolute inset-0 bg-black/50" onclick="closeConfirmModal()"></div>
+    <div class="fixed inset-0 flex items-center justify-center p-4 pointer-events-none">
+      <div class="w-full max-w-xs rounded-2xl bg-[var(--card)] border border-[var(--border)] p-5 shadow-xl space-y-4 pointer-events-auto fade-in">
+        <p id="confirmMessage" class="text-sm font-medium text-[var(--foreground)]"></p>
+        <div class="flex gap-2">
+          <button onclick="closeConfirmModal()" class="flex-1 py-2.5 text-xs font-semibold rounded-xl border border-[var(--border)] hover:bg-[var(--content)] cursor-pointer">Batal</button>
+          <button id="confirmActionBtn" class="flex-1 py-2.5 text-xs font-semibold rounded-xl bg-[var(--error)] text-white hover:opacity-90 cursor-pointer">Ya, Lanjutkan</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
   <div id="toastContainer" class="fixed top-4 left-4 right-4 z-[60] space-y-2 flex flex-col items-center pointer-events-none"></div>
 
@@ -493,8 +521,12 @@ const DEFAULT_DATA=[
 
 let products=[], filtered=[], selectedIds=new Set(), currentSort={key:null,asc:true}, pendingImport=[], inSelectMode=false;
 let renderLimit = 100;
+let isToolbarMinimized = false;
+let confirmCallback = null;
+
 const STORAGE_KEY='heymale_inventory_v4';
 const SHEET_CFG_KEY='heymale_sheet_cfg_v2';
+const TOOLBAR_CFG_KEY='heymale_toolbar_minimized';
 
 const colorMap={
   'Black':'#1a1a1a','BLACK':'#1a1a1a',
@@ -518,6 +550,46 @@ function getSheetConfig(){
 }
 function saveSheetConfig(url, sheet, range){
   try{localStorage.setItem(SHEET_CFG_KEY, JSON.stringify({url, sheet, range}))}catch(e){}
+}
+
+// ═══ SIDE TOOLBAR MINIMIZE/EXPAND ═══
+function applyToolbarState(){
+  const exp = document.getElementById('sideToolbarExpanded');
+  const min = document.getElementById('sideToolbarMinimized');
+  const list = document.getElementById('productList');
+  if(isToolbarMinimized){
+    exp.classList.add('hidden');
+    min.classList.remove('hidden');
+    list.classList.remove('pr-16');
+    list.classList.add('pr-3');
+  } else {
+    exp.classList.remove('hidden');
+    min.classList.add('hidden');
+    list.classList.remove('pr-3');
+    list.classList.add('pr-16');
+  }
+}
+function toggleSideToolbar(){
+  isToolbarMinimized = !isToolbarMinimized;
+  try{localStorage.setItem(TOOLBAR_CFG_KEY, isToolbarMinimized ? '1' : '0')}catch(e){}
+  applyToolbarState();
+}
+
+// ═══ IN-PAGE CONFIRM MODAL ═══
+function openConfirmModal(msg, onConfirm){
+  confirmCallback = onConfirm;
+  document.getElementById('confirmMessage').textContent = msg;
+  const btn = document.getElementById('confirmActionBtn');
+  btn.onclick = () => {
+    const cb = confirmCallback;
+    closeConfirmModal();
+    if(cb) cb();
+  };
+  document.getElementById('modal-confirm').classList.remove('hidden');
+}
+function closeConfirmModal(){
+  confirmCallback = null;
+  document.getElementById('modal-confirm').classList.add('hidden');
 }
 
 // ═══ BARCODE SCANNER (CAMERA + HARDWARE USB/BLUETOOTH) ═══
@@ -569,7 +641,6 @@ async function openScanner() {
     isScannerRunning = true;
     document.getElementById('scannerHint').textContent = 'Arahkan kamera ke barcode atau QR label produk';
 
-    // Cek dukungan lampu flash (torch)
     try {
       const caps = html5QrCode.getRunningTrackCapabilities();
       if (caps && caps.torch) {
@@ -631,13 +702,16 @@ function updateThemeIcons(){
 }
 function toggleTheme(){
   const isDark=document.documentElement.classList.toggle('dark');
-  localStorage.setItem('heymale_theme',isDark?'dark':'light');
+  try{localStorage.setItem('heymale_theme',isDark?'dark':'light')}catch(e){}
   updateThemeIcons();
 }
 
 // ═══ INIT ═══
 function init(){
   updateThemeIcons();
+  try{isToolbarMinimized = localStorage.getItem(TOOLBAR_CFG_KEY) === '1'}catch(e){}
+  applyToolbarState();
+
   const cfg = getSheetConfig();
   document.getElementById('sheetUrlInput').value = cfg.url;
   document.getElementById('sheetNameInput').value = cfg.sheet;
@@ -785,7 +859,6 @@ function parseCSVToItems(text, sep) {
     'total': 'total'
   };
 
-  // Cari baris header otomatis (mengantisipasi baris GRAND TOTAL di baris 1)
   let headerRowIndex = -1;
   let headerMap = {};
   const scanLimit = Math.min(lines.length, 6);
@@ -1033,13 +1106,15 @@ function resetFilters(){
 function selectMode(){
   inSelectMode=true;selectedIds.clear();
   document.getElementById('selectBar').classList.remove('hidden');
-  document.querySelector('.fixed.bottom-0.z-40').classList.add('hidden');
+  document.getElementById('bottomActionBar').classList.add('hidden');
+  document.getElementById('selectedCount').textContent='0';
+  document.getElementById('bulkDelBtn').disabled=true;
   filterData(true);
 }
 function exitSelectMode(){
   inSelectMode=false;selectedIds.clear();
   document.getElementById('selectBar').classList.add('hidden');
-  document.querySelector('.fixed.bottom-0.z-40').classList.remove('hidden');
+  document.getElementById('bottomActionBar').classList.remove('hidden');
   filterData(true);
 }
 function toggleSelect(idx){
@@ -1051,14 +1126,16 @@ function toggleSelect(idx){
 function selectAllVisible(){
   filtered.forEach(p=>selectedIds.add(products.indexOf(p)));
   document.getElementById('selectedCount').textContent=selectedIds.size;
-  document.getElementById('bulkDelBtn').disabled=false;
+  document.getElementById('bulkDelBtn').disabled=selectedIds.size===0;
   renderCards(document.getElementById('searchInput').value.trim().toLowerCase());
 }
 function bulkDelete(){
-  if(!confirm(`Hapus ${selectedIds.size} produk?`))return;
-  [...selectedIds].sort((a,b)=>b-a).forEach(i=>products.splice(i,1));
-  const c=selectedIds.size;selectedIds.clear();exitSelectMode();
-  saveToStorage();rebuildFilters();filterData();showToast(`${c} produk dihapus`,'success');
+  if(selectedIds.size===0)return;
+  openConfirmModal(`Hapus ${selectedIds.size} produk?`, () => {
+    [...selectedIds].sort((a,b)=>b-a).forEach(i=>products.splice(i,1));
+    const c=selectedIds.size;selectedIds.clear();exitSelectMode();
+    saveToStorage();rebuildFilters();filterData();showToast(`${c} produk dihapus`,'success');
+  });
 }
 
 // ═══ ADD/EDIT/DELETE ═══
@@ -1098,13 +1175,16 @@ function saveProduct(){
   saveToStorage();rebuildFilters();filterData(true);closeModal('add');
 }
 function deleteProduct(idx){
-  if(!confirm(`Hapus ${products[idx].sku}?`))return;
-  products.splice(idx,1);saveToStorage();rebuildFilters();filterData(true);showToast('Produk dihapus','success');
+  openConfirmModal(`Hapus ${products[idx].sku}?`, () => {
+    products.splice(idx,1);saveToStorage();rebuildFilters();filterData(true);showToast('Produk dihapus','success');
+  });
 }
 function resetData(){
-  if(!confirm('Reset ke data awal? Semua perubahan lokal akan hilang.'))return;
-  localStorage.removeItem(STORAGE_KEY);products=JSON.parse(JSON.stringify(DEFAULT_DATA));
-  saveToStorage();rebuildFilters();filterData();showToast('Data direset','success');
+  openConfirmModal('Reset ke data awal? Semua perubahan lokal akan hilang.', () => {
+    try{localStorage.removeItem(STORAGE_KEY)}catch(e){}
+    products=JSON.parse(JSON.stringify(DEFAULT_DATA));
+    saveToStorage();rebuildFilters();filterData();showToast('Data direset','success');
+  });
 }
 
 // ═══ IMPORT UI & PREVIEW ═══
@@ -1161,7 +1241,22 @@ function exportData(fmt){
   showToast(`${getExportData().length} produk di-export`,'success');closeModal('export');
 }
 function copyToClipboard(){
-  navigator.clipboard.writeText(buildExportString('\t')).then(()=>{showToast(`${getExportData().length} produk disalin`,'success');closeModal('export')}).catch(()=>showToast('Gagal menyalin','error'));
+  const text=buildExportString('\t');
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(()=>{showToast(`${getExportData().length} produk disalin`,'success');closeModal('export')}).catch(()=>fallbackCopy(text));
+  } else {
+    fallbackCopy(text);
+  }
+}
+function fallbackCopy(text){
+  const ta=document.createElement('textarea');
+  ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+  document.body.appendChild(ta);ta.select();
+  try{
+    document.execCommand('copy');
+    showToast(`${getExportData().length} produk disalin`,'success');closeModal('export');
+  }catch(e){showToast('Gagal menyalin','error')}
+  document.body.removeChild(ta);
 }
 
 // ═══ MODAL ═══
@@ -1203,6 +1298,7 @@ function clearSearch(){document.getElementById('searchInput').value='';filterDat
 document.addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='k'){e.preventDefault();document.getElementById('searchInput').focus();document.getElementById('searchInput').select()}
   if(e.key==='Escape'){
+    if(!document.getElementById('modal-confirm').classList.contains('hidden')) closeConfirmModal();
     if(!document.getElementById('modal-scanner').classList.contains('hidden')) closeScanner();
     ['import','export','add','detail'].forEach(id=>{if(!document.getElementById('modal-'+id).classList.contains('hidden'))closeModal(id)});
     if(inSelectMode)exitSelectMode();else clearSearch();
